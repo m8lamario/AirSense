@@ -1,36 +1,114 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AirSense
 
-## Getting Started
+AirSense is a real-time environmental monitoring dashboard. It displays temperature, humidity, and gas readings, together with an air-quality status, as new samples arrive.
 
-First, run the development server:
+This repository contains the web dashboard only. The UI is in Italian.
+
+## Features
+
+- **Live metric cards** for temperature (°C), humidity (%), and gas (shown as CO2eq). Humidity and gas cards include a progress bar; the gas bar is scaled from 0 to 1023.
+- **Air-quality status** with three levels: `BUONO`, `ATTENZIONE`, and `CRITICO`. Entering `CRITICO` plays a short browser beep when audio is available.
+- **History chart** of temperature and gas over the in-session readings, using a dual-axis Recharts chart.
+- **Recent readings table** with the last 10 samples: time, temperature, gas, and status.
+- **Connection indicator** in the header (`Connesso` / `Disconnesso`) based on the Pusher connection state.
+- **Session footer** with the last update time and the number of readings received in the current session.
+- **Real-time updates** from Pusher on channel `airsense`, event `new_data`. Each payload is expected to include `temp`, `hum`, `gas`, `stato`, and `ts`.
+- **In-memory history** of the last 100 readings for the current browser session.
+- **Fallback readings** when Pusher is not configured, or when no live event has arrived for 15 seconds. The dashboard then generates simulated samples immediately and every 5 seconds so the UI keeps updating.
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| Framework | Next.js 16.2.6 (App Router) |
+| UI | React 19.2.4, React DOM 19.2.4 |
+| Language | TypeScript 6.0.3 |
+| Styling | Tailwind CSS 4.3.0 |
+| Charts | Recharts 3.8.1 |
+| Real-time client | pusher-js 8.4.0 |
+| Icons | lucide-react 1.16.0 |
+| Fonts | Geist and Geist Mono via `next/font` |
+
+`package.json` also declares `clsx` and `tailwind-merge`. React Compiler is enabled in `next.config.mjs`.
+
+## Project structure
+
+```text
+.
+├── public/                 # Static assets from the Next.js starter
+├── src/
+│   ├── app/
+│   │   ├── favicon.ico
+│   │   ├── globals.css     # Tailwind CSS and theme tokens
+│   │   ├── layout.tsx      # Root layout, metadata, fonts
+│   │   └── page.tsx        # Dashboard page
+│   ├── components/
+│   │   ├── AirChart.tsx    # Temperature and gas history chart
+│   │   ├── DataTable.tsx   # Last 10 readings
+│   │   ├── Footer.tsx      # Last update and session count
+│   │   ├── GaugeCard.tsx   # Temperature, humidity, and gas cards
+│   │   ├── Header.tsx      # Title and connection status
+│   │   └── StatusBadge.tsx # BUONO / ATTENZIONE / CRITICO
+│   └── hooks/
+│       └── useAirSense.ts  # Pusher subscription, history, fallback data
+├── eslint.config.mjs
+├── next.config.mjs
+├── package.json
+├── postcss.config.js
+└── tsconfig.json
+```
+
+Path alias `@/*` maps to `src/*`.
+
+## Getting started
+
+### Requirements
+
+- Node.js 20.9 or newer (required by Next.js 16)
+- npm
+
+### Install
+
+```bash
+git clone https://github.com/m8lamario/AirSense.git
+cd AirSense
+npm install
+```
+
+### Environment variables
+
+Create a `.env.local` file in the project root. Only the variable **names** are listed here:
+
+```bash
+NEXT_PUBLIC_PUSHER_KEY=
+NEXT_PUBLIC_PUSHER_CLUSTER=
+```
+
+Both values are required for a live Pusher connection. If either is missing, the dashboard logs a configuration error and continues with fallback readings.
+
+There is no committed example env file in this repository. Do not commit `.env*` files.
+
+### Run locally
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Next.js development server |
+| `npm run build` | Create a production build |
+| `npm start` | Serve the production build |
+| `npm run lint` | Run ESLint |
 
-## Learn More
+## Data flow
 
-To learn more about Next.js, take a look at the following resources:
+1. A publisher sends readings to Pusher channel `airsense` with event `new_data`.
+2. `useAirSense` stores the latest sample, appends it to the session history, and increments the session counter.
+3. The dashboard renders the cards, status badge, chart, table, and footer from that in-memory state.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Incoming `stato` values are displayed as received. Fallback samples assign status from the generated gas value.
